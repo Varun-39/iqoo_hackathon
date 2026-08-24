@@ -1,0 +1,109 @@
+name: CI
+
+# Every language analyzer needs its own toolchain, and a missing one makes those
+# tests skip rather than fail. A green run here must therefore prove all three are
+# present, which the toolchain check below asserts before the suite runs at all.
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+          npm ci
+
+      - name: Require every toolchain
+        shell: bash
+        run: |
+          git --version && node --version && go version
+          # A skipped analyzer suite would otherwise pass silently and prove nothing.
+          python - <<'PY'
+          import shutil, sys
+          missing = [name for name in ("git", "node", "go") if not shutil.which(name)]
+          sys.exit(f"missing toolchains: {missing}" if missing else 0)
+          PY
+
+      - name: Test
+        run: python -m unittest discover -s tests -v
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+
+      - name: Prove no analyzer silently skipped
+        shell: bash
+        run: |
+          python -m unittest discover -s tests 2>&1 | tee result.txt
+          if grep -q "skipped" result.txt; then
+            echo "::error::a test skipped, so some analyzer did not run"; exit 1
+          fi
+
+      - name: Demo
+        run: python examples/clean_merge_demo.py
+
+  wheel:
+    # The sidecars once lived outside the package, so an installed Radar analyzed
+    # only Python. This job installs the built wheel somewhere else entirely and
+    # checks all three analyzers still answer.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+
+      - name: Build and install the wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel
+          python -m venv /tmp/clean
+          /tmp/clean/bin/pip install dist/*.whl
+
+      - name: The installed package must carry its sidecars
+        run: |
+          /tmp/clean/bin/python - <<'PY'
+          from collision_radar.go_analysis import SOURCE
+          from collision_radar.typescript_analysis import SCRIPT
+          for sidecar in (SOURCE, SCRIPT):
+              assert sidecar.is_file(), f"{sidecar} missing from the installed package"
+          print("sidecars present:", SOURCE.name, SCRIPT.name)
+          PY
+
+      - name: A polyglot repository must report all three languages
+        run: |
+          bash .github/polyglot-check.sh /tmp/clean/bin/radar

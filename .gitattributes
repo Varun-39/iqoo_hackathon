@@ -1,0 +1,22 @@
+# Normalize text in the repository and check it out with native endings, except
+# where the ending is load-bearing: a shell script stored with CRLF fails on Linux
+# with "bad interpreter: /bin/sh^M", and CI runs these on Linux.
+* text=auto
+
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+
+*.py text
+*.go text
+*.cjs text
+*.js text
+*.ts text
+*.json text
+*.md text
+*.toml text
+LICENSE text
+
+*.png binary
+*.jpg binary
+*.ico binary

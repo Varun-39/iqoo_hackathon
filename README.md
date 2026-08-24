@@ -1,1 +1,133 @@
-# iqoo_hackathon
+# Collision Radar
+
+Collision Radar is a small, read-only CLI for a specific failure mode of parallel coding agents: a clean Git merge that joins incompatible in-flight changes.
+
+It observes actual worktrees; it does not rely on agent reservations or task declarations.
+
+Project state and agent/developer handoff details live in [CONTEXT.md](CONTEXT.md).
+
+## Current MVP
+
+- discovers Git worktrees using `git worktree list --porcelain -z`;
+- inspects each worktree's changes, committed and uncommitted, against the merge base shared by all worktrees, or against a base you name;
+- reports textual conflicts, including uncommitted changes, via `git merge-tree --write-tree` in a disposable Git object directory, snapshotting each worktree once per scan rather than once per pair, and running both snapshots and merges concurrently;
+- reports symbols both worktrees changed;
+- reports a signature change/deletion in one worktree when another introduces calls to that function;
+- reports a module or top-level name removed in one worktree when another introduces an import of it, naming where a renamed module moved to;
+- supports Python, Go, and the JavaScript family (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`), with explicit imports, CommonJS `require` bindings, direct named barrel re-exports in both module systems, and direct imported-class receiver resolution, reading only the modules a call target names;
+- emits a concise, conservative migration plan;
+- folds the ordered findings into one merge order over the worktrees, reporting cycles rather than breaking them.
+
+A file that exists but cannot be parsed is treated as unknown rather than empty, so an agent typing mid-function never produces a finding claiming their code was deleted. The same applies to bytes: source is read as UTF-8 (a byte-order mark is fine), and a legacy-encoded or binary file is skipped rather than guessed at or allowed to abort the scan.
+
+It is deliberately a risk detector, not a proof of a semantic bug. A directly typed value resolves method calls on it — `verifier = Verifier()` in Python, `new Verifier()` in TypeScript, `v := auth.Verifier{}` in Go — and reassignment clears that link. Dynamic dispatch, star imports, factories, generated code, and invalid intermediate syntax remain out of scope for this release.
+
+Each language needs its toolchain, and a missing one means that language's findings are absent rather than an error:
+
+| Language | Needs | Notes |
+| --- | --- | --- |
+| Python | nothing | the standard-library `ast` module |
+| JavaScript family | `node`, plus `typescript` **5.x** | resolved from Radar's own `npm ci`, else from the project being scanned; 7.x is the native port and ships none of the compiler API, so it is rejected rather than half-used |
+| Go | a `go` toolchain on `PATH` | a small `go/ast` analyzer, built once and cached |
+
+One parser serves the whole JavaScript family, where the file extension only selects a dialect. Each language keeps one process for the whole run, including every watch poll. Git 2.38 or newer is required.
+
+## Install
+
+```bash
+pip install collision-radar
+```
+
+Python and Go analysis work from that alone. For the JavaScript family the sidecar needs a TypeScript 5.x compiler: it uses the one the scanned project already depends on, or run `npm ci` in a checkout to give Radar its own.
+
+## Run
+
+```powershell
+python -m pip install -e .
+npm ci
+radar status --repo path\to\repository
+radar status --repo path\to\repository --json
+radar check --repo path\to\repository
+radar watch --repo path\to\repository
+python -m unittest discover -s tests -v
+python examples/clean_merge_demo.py
+```
+
+`status` reports; `check` gates. Both print the same report, but `check` exits `2` when a finding reaches its severity threshold, so it can fail a pre-merge hook or a CI job:
+
+| Command | Exit 0 | Exit 1 | Exit 2 |
+| --- | --- | --- | --- |
+| `status`, `watch` | always | Git failed | never |
+| `check` | nothing reached the threshold | Git failed | a finding reached the threshold |
+
+Severities rank `WARN < SERIALIZE < BREAK < CONFLICT`. `BREAK` sits above `SERIALIZE` because a removed import target is missing after either merge, so no order repairs it. The threshold defaults to `SERIALIZE` — the risk this product exists to catch. Use `--fail-on warn` to gate on every signal, or `--fail-on conflict` to gate only on textual conflicts Git will surface anyway.
+
+Wiring `check` into a hook or a CI job has two traps — a single worktree can never fail, and blocking on `SERIALIZE` stops the correct first merge. [docs/gating.md](docs/gating.md) covers both with working recipes.
+
+`--base <revision>` measures every worktree against one revision instead of the shared ancestor of all worktree HEADs — `--base main` asks "what breaks when these land on the trunk?". Each worktree is compared from where it diverged from that base, so a branch that forked earlier is never blamed for the base's own commits. An unknown revision is a usage error rather than a silent fallback.
+
+`watch` polls every two seconds and redraws the report in an interactive terminal. Use `--interval 1` to adjust the cadence and `--iterations 3` for a bounded demo or automation run.
+
+## MCP
+
+Run the local stdio server with:
+
+```powershell
+python -m collision_radar.mcp
+```
+
+It exposes one read-only tool, `collision_radar_status`, with an optional `repo` path and `base` revision. The result includes a human-readable summary and the full JSON report in `structuredContent`.
+
+## Demo
+
+Run `python examples/clean_merge_demo.py` for the core proof. Each scenario ends the same way: Git merges both branches without a conflict and the merged app fails exactly as Radar predicted.
+
+1. **A changed signature and a new caller.** Radar returns `SERIALIZE` and orders the change before its caller; the merged app raises `TypeError`.
+2. **A moved module and a new import.** Radar returns `BREAK` and names where the module went; the merged app raises `ModuleNotFoundError`.
+
+Each fixture uses a temporary directory and removes it after the run.
+
+## Architecture
+
+```text
+Git worktrees + dirty diffs
+          |
+          v
+Git adapter ----> textual merge signal (including dirty worktrees)
+          |
+          v
+AST diff  ------> changed symbols, signatures, introduced calls and imports
+          |
+          v
+pairwise rules -> findings + migration guidance
+          |
+          v
+ordering  ------> one merge order, or a reported cycle -> CLI / JSON / MCP
+```
+
+There is no watcher, database, code graph, or TUI in the MVP, and the only third-party parser is the TypeScript compiler that serves the JavaScript family. The MCP server is a minimal stdio adapter around the existing detector.
+
+## Sources and influences
+
+- [Git worktree porcelain format](https://git-scm.com/docs/git-worktree.html) is the stable discovery interface used here.
+- [Git merge-tree](https://git-scm.com/docs/git-merge-tree) performs a real merge without changing the index or working tree; Radar invokes it against disposable snapshots to include dirty worktrees.
+- [MCP stdio transport](https://modelcontextprotocol.io/specification/draft/basic/transports) uses newline-delimited JSON-RPC messages; the server exposes the documented `tools/list` and `tools/call` flow.
+- [TypeScript's compiler API](https://github.com/microsoft/TypeScript/wiki/Using-the-Compiler-API) provides the AST source files used to parse TypeScript without brittle regex matching.
+- [Clash](https://github.com/clash-sh/clash) is the existing worktree merge-conflict tool. Radar intentionally does not duplicate its watcher/TUI scope; its MVP differentiates on signature-to-caller risk and a concrete coordination plan.
+- [SafeMerge](https://arxiv.org/abs/1802.06551) and [SAM](https://arxiv.org/abs/2310.02395) motivate the boundary: semantic merge analysis is valuable but hard. Radar reports narrow, explainable risk signals rather than claiming general semantic-conflict detection.
+
+## Merge order
+
+A `SERIALIZE` finding already names which worktree must land first, so the report ends with a single order over the worktrees those findings name:
+
+```text
+Merge order
+  1. agent-auth
+  2. agent-admin (after agent-auth)
+```
+
+Worktrees no ordering constraint names are left out rather than given a position they have not earned, and mutually blocking constraints are printed as an `unorderable cycle` instead of being broken arbitrarily. The same plan is in `merge_order` in `--json` and `mergeOrder` in the MCP `structuredContent`.
+
+## What is left
+
+Nothing is outstanding: every rule is implemented in all three languages, proven end to end by the demo, and gated. [CONTEXT.md](CONTEXT.md#next-priority) lists the options that would most extend its reach — a fourth language, symbol-level rename detection, and an incremental watch.
