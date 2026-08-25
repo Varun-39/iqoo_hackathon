@@ -535,7 +535,7 @@ Worktrees: 3
 
       <figure>
         <div class="figure-frame">
-          <svg viewBox="0 0 980 470" role="img" aria-label="Pipeline: Git worktrees feed a read-only Git adapter, which sends changed files to three language analyzers that all return the same four lists; pairwise rules turn those into findings, and only SERIALIZE findings become edges in the merge order.">
+          <svg viewBox="0 0 980 510" role="img" aria-label="Pipeline: Git worktrees feed a read-only Git adapter, which sends changed files to three language analyzers that all return the same four lists; pairwise rules turn those into findings, and only SERIALIZE findings become edges in the merge order.">
             <defs>
               <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"></path>
@@ -612,49 +612,49 @@ Worktrees: 3
 
             <!-- column 4: rules -->
             <text x="696" y="26" font-size="11" font-weight="600" letter-spacing="1.2" fill="currentColor" opacity="0.55">PAIRWISE RULES</text>
-            <rect x="696" y="40" width="264" height="196" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
+            <rect x="696" y="40" width="264" height="246" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
             <text x="710" y="63" font-size="11.5" font-weight="600" fill="currentColor">every pair of worktrees</text>
 
-            <rect x="710" y="76" width="236" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="0.9" opacity="0.65"></rect>
-            <text x="722" y="97" font-size="11" fill="currentColor">1 · textual conflict</text>
-            <text x="908" y="97" font-size="10" fill="currentColor" opacity="0.6" text-anchor="end">CONFLICT</text>
+            <rect x="710" y="76" width="236" height="46" rx="4" fill="none" stroke="currentColor" stroke-width="0.9" opacity="0.65"></rect>
+            <text x="722" y="95" font-size="11" fill="currentColor">1 · textual conflict</text>
+            <text x="722" y="112" font-size="9.5" fill="currentColor" opacity="0.6" letter-spacing="0.8">CONFLICT</text>
 
-            <rect x="710" y="114" width="236" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="0.9" opacity="0.65"></rect>
-            <text x="722" y="135" font-size="11" fill="currentColor">2 · shared changed symbol</text>
-            <text x="908" y="135" font-size="10" fill="currentColor" opacity="0.6" text-anchor="end">WARN</text>
+            <rect x="710" y="128" width="236" height="46" rx="4" fill="none" stroke="currentColor" stroke-width="0.9" opacity="0.65"></rect>
+            <text x="722" y="147" font-size="11" fill="currentColor">2 · shared changed symbol</text>
+            <text x="722" y="164" font-size="9.5" fill="currentColor" opacity="0.6" letter-spacing="0.8">WARN</text>
 
-            <rect x="710" y="152" width="236" height="34" rx="4" fill="none" stroke="#0E6E68" stroke-width="1.4"></rect>
-            <text x="722" y="173" font-size="11" fill="currentColor">3 · signature vs new calls</text>
-            <text x="908" y="173" font-size="10" fill="#0E6E68" font-weight="600" text-anchor="end">SERIALIZE</text>
+            <rect x="710" y="180" width="236" height="46" rx="4" fill="none" stroke="#0E6E68" stroke-width="1.4"></rect>
+            <text x="722" y="199" font-size="11" fill="currentColor">3 · changed signature vs new calls</text>
+            <text x="722" y="216" font-size="9.5" fill="#0E6E68" font-weight="600" letter-spacing="0.8">SERIALIZE</text>
 
-            <rect x="710" y="190" width="236" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="0.9" opacity="0.65"></rect>
-            <text x="722" y="211" font-size="11" fill="currentColor">4 · removed target vs new import</text>
-            <text x="908" y="211" font-size="10" fill="currentColor" opacity="0.6" text-anchor="end">BREAK</text>
+            <rect x="710" y="232" width="236" height="46" rx="4" fill="none" stroke="currentColor" stroke-width="0.9" opacity="0.65"></rect>
+            <text x="722" y="251" font-size="11" fill="currentColor">4 · removed target vs new import</text>
+            <text x="722" y="268" font-size="9.5" fill="currentColor" opacity="0.6" letter-spacing="0.8">BREAK</text>
 
             <!-- ordering -->
-            <line x1="828" y1="236" x2="828" y2="262" stroke="#0E6E68" stroke-width="1.6" marker-end="url(#ar-accent)"></line>
-            <text x="838" y="254" font-size="10" fill="#0E6E68">only rule 3 makes an edge</text>
+            <line x1="828" y1="286" x2="828" y2="314" stroke="#0E6E68" stroke-width="1.6" marker-end="url(#ar-accent)"></line>
+            <text x="838" y="305" font-size="10" fill="#0E6E68">only rule 3 makes an edge</text>
 
-            <rect x="696" y="264" width="264" height="76" rx="6" fill="none" stroke="#0E6E68" stroke-width="1.6"></rect>
-            <text x="710" y="286" font-size="12" font-weight="600" fill="#0E6E68">Merge order</text>
-            <text x="710" y="304" font-size="10.5" fill="currentColor" opacity="0.8">topological sort · cycles reported</text>
-            <text x="710" y="320" font-size="10.5" fill="currentColor" opacity="0.8">unconstrained worktrees omitted</text>
+            <rect x="696" y="316" width="264" height="76" rx="6" fill="none" stroke="#0E6E68" stroke-width="1.6"></rect>
+            <text x="710" y="338" font-size="12" font-weight="600" fill="#0E6E68">Merge order</text>
+            <text x="710" y="356" font-size="10.5" fill="currentColor" opacity="0.8">topological sort · cycles reported</text>
+            <text x="710" y="372" font-size="10.5" fill="currentColor" opacity="0.8">unconstrained worktrees omitted</text>
 
             <!-- surfaces -->
-            <line x1="828" y1="340" x2="828" y2="372" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"></line>
-            <rect x="696" y="374" width="80" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
-            <text x="736" y="399" font-size="11.5" fill="currentColor" text-anchor="middle">CLI</text>
-            <rect x="788" y="374" width="80" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
-            <text x="828" y="399" font-size="11.5" fill="currentColor" text-anchor="middle">JSON</text>
-            <rect x="880" y="374" width="80" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
-            <text x="920" y="399" font-size="11.5" fill="currentColor" text-anchor="middle">MCP</text>
-            <text x="696" y="440" font-size="10" fill="currentColor" opacity="0.6">one detector, three surfaces — no logic duplicated</text>
+            <line x1="828" y1="392" x2="828" y2="424" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"></line>
+            <rect x="696" y="426" width="80" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
+            <text x="736" y="451" font-size="11.5" fill="currentColor" text-anchor="middle">CLI</text>
+            <rect x="788" y="426" width="80" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
+            <text x="828" y="451" font-size="11.5" fill="currentColor" text-anchor="middle">JSON</text>
+            <rect x="880" y="426" width="80" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
+            <text x="920" y="451" font-size="11.5" fill="currentColor" text-anchor="middle">MCP</text>
+            <text x="696" y="490" font-size="10" fill="currentColor" opacity="0.6">one detector, three surfaces — no logic duplicated</text>
 
             <!-- concurrency note -->
-            <line x1="312" y1="204" x2="312" y2="374" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4" opacity="0.45"></line>
-            <rect x="20" y="374" width="374" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1" opacity="0.5"></rect>
-            <text x="34" y="391" font-size="10.5" fill="currentColor" opacity="0.75">Snapshots and merge simulations run concurrently;</text>
-            <text x="34" y="406" font-size="10.5" fill="currentColor" opacity="0.75">each snapshot writes its own index. 4.3× on ten worktrees.</text>
+            <line x1="312" y1="204" x2="312" y2="426" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4" opacity="0.45"></line>
+            <rect x="20" y="426" width="374" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1" opacity="0.5"></rect>
+            <text x="34" y="443" font-size="10.5" fill="currentColor" opacity="0.75">Snapshots and merge simulations run concurrently;</text>
+            <text x="34" y="458" font-size="10.5" fill="currentColor" opacity="0.75">each snapshot writes its own index. 4.3× on ten worktrees.</text>
           </svg>
         </div>
         <figcaption>
