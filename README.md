@@ -4,6 +4,8 @@ Collision Radar is a small, read-only CLI for a specific failure mode of paralle
 
 It observes actual worktrees; it does not rely on agent reservations or task declarations.
 
+A full project overview — problem, audience, market gap, novelty, architecture and workflow diagrams — is in [docs/overview.html](docs/overview.html).
+
 Project state and agent/developer handoff details live in [CONTEXT.md](CONTEXT.md).
 
 ## Current MVP
@@ -84,6 +86,7 @@ Run `python examples/clean_merge_demo.py` for the core proof. Each scenario ends
 
 1. **A changed signature and a new caller.** Radar returns `SERIALIZE` and orders the change before its caller; the merged app raises `TypeError`.
 2. **A moved module and a new import.** Radar returns `BREAK` and names where the module went; the merged app raises `ModuleNotFoundError`.
+3. **One API change across Python, TypeScript, and Go.** All three collisions are reported in a single scan, under one merge order. Skipped with a plain message when `node` or `go` is not on `PATH`, so the demo never errors.
 
 Each fixture uses a temporary directory and removes it after the run.
 

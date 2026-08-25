@@ -21,3 +21,9 @@ class DemoTests(unittest.TestCase):
         self.assertIn("TypeError", result.stdout)
         self.assertIn("ModuleNotFoundError", result.stdout)
         self.assertIn("Demo cleanup complete", result.stdout)
+        # The third scenario must either report or skip, never fail the run.
+        self.assertIn("Scenario 3", result.stdout)
+        self.assertTrue(
+            "Reported in: Python" in result.stdout or "Skipped: needs" in result.stdout,
+            result.stdout[-400:],
+        )

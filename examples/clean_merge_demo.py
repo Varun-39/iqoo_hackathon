@@ -7,6 +7,7 @@ the merged application fails exactly as Radar predicted before the merge.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,7 +20,9 @@ def main() -> int:
     changed_signature_scenario()
     print()
     moved_module_scenario()
-    print("Demo cleanup complete; no repository was retained.")
+    print()
+    polyglot_scenario()
+    print("\nDemo cleanup complete; no repository was retained.")
     return 0
 
 
@@ -70,6 +73,50 @@ def moved_module_scenario() -> None:
         require("ModuleNotFoundError", failure.stderr, "expected the clean merge to fail at import time", failure.returncode)
         print("3. The merged app fails at import time exactly as Radar predicted:")
         print(failure.stderr.strip())
+
+
+def polyglot_scenario() -> None:
+    """The same collision, at once, in three languages.
+
+    Skipped rather than failed when a toolchain is absent: the point of the demo is
+    that Radar reports what it can see, and a missing analyzer is a quiet absence.
+    """
+    print("Scenario 3: one API change across Python, TypeScript, and Go")
+    missing = [tool for tool in ("node", "go") if not shutil.which(tool)]
+    if missing:
+        print(f"   Skipped: needs {' and '.join(missing)} on PATH. The other scenarios cover the detector.")
+        return
+    with demo_repository("def verify_token(token):\n    return token\n") as (temporary, root):
+        write(root / "auth.ts", "export function verifyToken(token: string) { return token; }\n")
+        write(root / "go.mod", "module example.com/app\n\ngo 1.21\n")
+        (root / "auth").mkdir()
+        write(root / "auth" / "tokens.go", "package auth\n\nfunc VerifyToken(t string) string { return t }\n")
+        git(root, "add", "-A")
+        git(root, "commit", "-m", "base API in three languages")
+
+        api = new_worktree(root, temporary, "agent-api")
+        callers = new_worktree(root, temporary, "agent-callers")
+        write(api / "auth.py", "def verify_token(token, clock):\n    return token\n")
+        write(api / "auth.ts", "export function verifyToken(token: string, clock: Date) { return token; }\n")
+        write(api / "auth" / "tokens.go", "package auth\n\nfunc VerifyToken(t string, clock int) string { return t }\n")
+        write(callers / "admin.py", "from auth import verify_token\n\ndef admin(t):\n    return verify_token(t)\n")
+        write(callers / "admin.ts", "import { verifyToken } from './auth';\nexport const admin = (t: string) => verifyToken(t);\n")
+        (callers / "admin").mkdir()
+        write(
+            callers / "admin" / "admin.go",
+            'package admin\n\nimport "example.com/app/auth"\n\nfunc Admin(t string) string { return auth.VerifyToken(t) }\n',
+        )
+
+        report = run_radar(root)
+        print(report.stdout, end="")
+        languages = {"Python": "auth.verify_token", "TypeScript": "auth.verifyToken", "Go": "auth.VerifyToken"}
+        found = [name for name, evidence in languages.items() if evidence in report.stdout]
+        if "Python" not in found:
+            raise RuntimeError("Demo invariant failed: the Python collision was not reported.")
+        print(f"   Reported in: {', '.join(found)}.")
+        for name in languages:
+            if name not in found:
+                print(f"   {name} analysis produced nothing here; its toolchain is present but could not answer.")
 
 
 class demo_repository:

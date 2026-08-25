@@ -1,0 +1,856 @@
+<title>Collision Radar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+
+<style>
+  :root {
+    --paper: #F4F7F6;
+    --card: #FFFFFF;
+    --ink: #121A1E;
+    --body: #26343A;
+    --muted: #5C6E70;
+    --rule: #D5DFDC;
+    --rule-soft: #E6EDEB;
+    --accent: #0E6E68;
+    --accent-soft: #E0EEEB;
+    --warn: #7C6A12;
+    --serialize: #A85419;
+    --break: #9C2D57;
+    --conflict: #8A1D18;
+    --terminal-ground: #101A1D;
+    --terminal-ink: #D6E2E0;
+    --terminal-dim: #7C918E;
+
+    --measure: 67ch;
+    --step--1: clamp(0.82rem, 0.8rem + 0.1vw, 0.88rem);
+    --step-0: clamp(1rem, 0.97rem + 0.15vw, 1.09rem);
+    --step-1: clamp(1.19rem, 1.12rem + 0.3vw, 1.36rem);
+    --step-2: clamp(1.5rem, 1.36rem + 0.6vw, 1.9rem);
+    --step-3: clamp(2rem, 1.7rem + 1.4vw, 2.9rem);
+    --step-4: clamp(2.6rem, 2rem + 2.8vw, 4.2rem);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #0C1315;
+      --card: #131E21;
+      --ink: #EAF2F0;
+      --body: #C3D2D0;
+      --muted: #8A9C9A;
+      --rule: #24363A;
+      --rule-soft: #1B2A2D;
+      --accent: #46B7AC;
+      --accent-soft: #17302F;
+      --warn: #C9AE3F;
+      --serialize: #E08344;
+      --break: #E06491;
+      --conflict: #E2564C;
+      --terminal-ground: #08100F;
+      --terminal-ink: #CFDDDA;
+      --terminal-dim: #6E8481;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --paper: #0C1315;
+    --card: #131E21;
+    --ink: #EAF2F0;
+    --body: #C3D2D0;
+    --muted: #8A9C9A;
+    --rule: #24363A;
+    --rule-soft: #1B2A2D;
+    --accent: #46B7AC;
+    --accent-soft: #17302F;
+    --warn: #C9AE3F;
+    --serialize: #E08344;
+    --break: #E06491;
+    --conflict: #E2564C;
+    --terminal-ground: #08100F;
+    --terminal-ink: #CFDDDA;
+    --terminal-dim: #6E8481;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--body);
+    font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+    font-size: var(--step-0);
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0;
+    max-width: 1180px;
+    margin-inline: auto;
+    padding: 0 clamp(1.1rem, 4vw, 3rem) 6rem;
+  }
+
+  main { display: flex; flex-direction: column; gap: clamp(3rem, 6vw, 5rem); min-width: 0; }
+
+  h1, h2, h3, .label, .lede, nav, th, .chip, .metric-value, figcaption {
+    font-family: Archivo, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  h1, h2, h3 { color: var(--ink); text-wrap: balance; margin: 0; line-height: 1.12; }
+  h1 { font-size: var(--step-4); font-weight: 700; letter-spacing: -0.025em; }
+  h2 { font-size: var(--step-2); font-weight: 600; letter-spacing: -0.015em; }
+  h3 { font-size: var(--step-1); font-weight: 600; letter-spacing: -0.01em; }
+
+  p, ul, ol { margin: 0; max-width: var(--measure); }
+  ul, ol { padding-left: 1.15rem; }
+  li { margin-block: 0.4rem; }
+  li::marker { color: var(--accent); }
+  strong { color: var(--ink); font-weight: 600; }
+
+  a { color: var(--accent); text-underline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+
+  code, .mono { font-family: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace; }
+  p code, li code, td code {
+    font-size: 0.86em;
+    background: var(--accent-soft);
+    color: var(--ink);
+    padding: 0.1em 0.34em;
+    border-radius: 3px;
+  }
+
+  .label {
+    font-size: var(--step--1);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    font-weight: 600;
+    color: var(--accent);
+    margin: 0;
+  }
+
+  /* ---------- masthead ---------- */
+  header.masthead {
+    padding: clamp(3.5rem, 9vw, 7rem) 0 clamp(2rem, 4vw, 3rem);
+    border-bottom: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  .lede {
+    font-family: "Source Serif 4", Georgia, serif;
+    font-size: var(--step-1);
+    color: var(--body);
+    max-width: 58ch;
+    margin: 0;
+  }
+  .masthead-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.55rem;
+    margin-top: 0.25rem;
+  }
+  .chip {
+    font-size: var(--step--1);
+    font-weight: 500;
+    color: var(--muted);
+    border: 1px solid var(--rule);
+    border-radius: 100px;
+    padding: 0.28rem 0.72rem;
+    background: var(--card);
+  }
+  .chip strong { color: var(--ink); font-weight: 600; }
+
+  /* ---------- sections ---------- */
+  section { display: flex; flex-direction: column; gap: 1.15rem; scroll-margin-top: 2rem; }
+  .section-head { display: flex; flex-direction: column; gap: 0.5rem; }
+
+  /* ---------- terminal ---------- */
+  .terminal {
+    background: var(--terminal-ground);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    overflow: hidden;
+    max-width: 100%;
+  }
+  .terminal-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 0.9rem;
+    border-bottom: 1px solid rgba(255,255,255,0.09);
+  }
+  .terminal-bar span {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.74rem;
+    color: var(--terminal-dim);
+    letter-spacing: 0.02em;
+  }
+  .terminal pre {
+    margin: 0;
+    padding: 1rem 1.1rem 1.2rem;
+    overflow-x: auto;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.79rem;
+    line-height: 1.72;
+    color: var(--terminal-ink);
+    tab-size: 2;
+  }
+  .terminal .t-dim { color: var(--terminal-dim); }
+  .terminal .t-sev { color: #E08344; font-weight: 600; }
+  .terminal .t-break { color: #E06491; font-weight: 600; }
+  .terminal .t-ok { color: #46B7AC; font-weight: 600; }
+  .terminal .t-key { color: #C9AE3F; }
+
+  /* ---------- severity ladder ---------- */
+  .ladder { display: flex; flex-direction: column; gap: 0; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: var(--card); }
+  .rung { display: grid; grid-template-columns: 8px 8.5rem 1fr; align-items: stretch; border-bottom: 1px solid var(--rule-soft); }
+  .rung:last-child { border-bottom: 0; }
+  .rung-stripe { background: var(--sev); }
+  .rung-name {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--sev);
+    padding: 0.85rem 0 0.85rem 0.9rem;
+    align-self: center;
+    letter-spacing: 0.02em;
+  }
+  .rung-what { padding: 0.85rem 1rem 0.85rem 0.25rem; font-size: 0.94rem; align-self: center; }
+  .rung-what em { color: var(--muted); font-style: normal; display: block; font-size: 0.86rem; margin-top: 0.15rem; }
+
+  /* ---------- table ---------- */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); }
+  table { border-collapse: collapse; width: 100%; min-width: 640px; }
+  th, td { text-align: left; padding: 0.72rem 0.95rem; border-bottom: 1px solid var(--rule-soft); vertical-align: top; font-size: 0.92rem; }
+  th { font-size: var(--step--1); text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); font-weight: 600; background: var(--rule-soft); }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.yes { color: var(--accent); font-weight: 600; }
+  td.no { color: var(--muted); }
+
+  /* ---------- figures ---------- */
+  figure { margin: 0; display: flex; flex-direction: column; gap: 0.7rem; }
+  .figure-frame {
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--card);
+    padding: clamp(1rem, 3vw, 1.9rem);
+    overflow-x: auto;
+  }
+  figure svg { display: block; width: 100%; max-width: 100%; height: auto; color: var(--body); }
+  figcaption { font-size: var(--step--1); color: var(--muted); max-width: var(--measure); line-height: 1.55; }
+
+  /* ---------- metrics ---------- */
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.8rem; }
+  .metric { border: 1px solid var(--rule); border-radius: 8px; padding: 1rem 1.1rem; background: var(--card); display: flex; flex-direction: column; gap: 0.2rem; }
+  .metric-value { font-size: var(--step-2); font-weight: 700; color: var(--ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .metric-label { font-size: var(--step--1); color: var(--muted); font-family: Archivo, sans-serif; }
+
+  /* ---------- callout ---------- */
+  .callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 1rem 1.2rem;
+    border-radius: 0 6px 6px 0;
+    max-width: var(--measure);
+  }
+  .callout p { margin: 0; }
+
+  /* ---------- stages ---------- */
+  .stages { display: flex; flex-direction: column; gap: 0; counter-reset: stage; border-top: 1px solid var(--rule); }
+  .stage { display: grid; grid-template-columns: 2.5rem 1fr; gap: 0.5rem 1rem; padding: 1rem 0; border-bottom: 1px solid var(--rule-soft); }
+  .stage::before {
+    counter-increment: stage;
+    content: counter(stage, decimal-leading-zero);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.8rem;
+    color: var(--accent);
+    font-weight: 600;
+    padding-top: 0.2rem;
+  }
+  .stage h3 { font-size: var(--step-0); }
+  .stage p { font-size: 0.94rem; margin-top: 0.25rem; }
+
+  footer {
+    margin-top: 1rem;
+    padding-top: 1.6rem;
+    border-top: 1px solid var(--rule);
+    color: var(--muted);
+    font-size: var(--step--1);
+    max-width: var(--measure);
+  }
+
+  @media (min-width: 1000px) {
+    .page { grid-template-columns: 1fr 190px; column-gap: clamp(2.5rem, 5vw, 5rem); }
+    header.masthead, footer { grid-column: 1 / -1; }
+    nav.contents {
+      grid-column: 2;
+      grid-row: 2;
+      position: sticky;
+      top: 2.5rem;
+      align-self: start;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      font-size: var(--step--1);
+      padding-top: 0.4rem;
+    }
+    nav.contents a { color: var(--muted); text-decoration: none; }
+    nav.contents a:hover { color: var(--accent); }
+    main { grid-column: 1; grid-row: 2; }
+  }
+  @media (max-width: 999px) { nav.contents { display: none; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="page">
+
+  <header class="masthead">
+    <p class="label">Pre-merge collision detection for parallel coding agents</p>
+    <h1>Collision Radar</h1>
+    <p class="lede">
+      Two AI agents work in two Git worktrees. One tightens a function's signature; the other writes
+      new calls to the old one. Git merges both without a single conflict — and the application breaks
+      at runtime. Collision Radar sees that collision <em>before</em> the merge, from the working trees
+      themselves, while the code is still uncommitted.
+    </p>
+    <div class="masthead-facts">
+      <span class="chip"><strong>4</strong> detection rules</span>
+      <span class="chip"><strong>3</strong> language families</span>
+      <span class="chip"><strong>100</strong> tests</span>
+      <span class="chip"><strong>Read-only</strong> — never writes to your repo</span>
+      <span class="chip">CLI · JSON · MCP</span>
+    </div>
+  </header>
+
+  <nav class="contents" aria-label="Contents">
+    <a href="#problem">The problem</a>
+    <a href="#audience">Who it's for</a>
+    <a href="#gap">Market gap</a>
+    <a href="#novelty">What's novel</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#workflow">Workflow</a>
+    <a href="#stack">Tech stack</a>
+    <a href="#proof">What's proven</a>
+  </nav>
+
+  <main>
+
+    <section id="problem">
+      <div class="section-head">
+        <p class="label">The problem</p>
+        <h2>A clean merge is not a safe merge</h2>
+      </div>
+      <p>
+        Git's merge algorithm compares <em>text</em>. When two branches edit different files, it merges
+        them silently and successfully. That is exactly the case parallel coding agents produce all day:
+        one agent owns <code>auth.py</code>, another owns <code>admin.py</code>, and neither touches the
+        other's file. Git has no opinion about whether the result still runs.
+      </p>
+      <p>
+        The failure is invisible until runtime, and by then it is on the trunk. Every existing safety
+        net — code review, CI, type checking — looks at one branch at a time, after it has been pushed.
+        None of them compare two in-flight branches <em>to each other</em>.
+      </p>
+
+      <div class="terminal">
+        <div class="terminal-bar"><span>radar check --repo . --base main</span></div>
+<pre><span class="t-dim">Collision Radar
+Worktrees: 3
+  main: 0 changed file(s)
+  agent-api: 4 changed file(s)
+  agent-callers: 4 changed file(s)</span>
+
+<span class="t-sev">SERIALIZE</span> - agent-api changed verify_token's signature while agent-callers introduced 1 call site(s).
+  <span class="t-key">evidence:</span> agent-api: pyauth.verify_token (token -&gt; token, clock)
+  <span class="t-key">evidence:</span> agent-callers: pyadmin:4 calls verify_token(...)
+  <span class="t-key">plan:</span>
+    - Keep the old call shape compatible (for example, make new parameters optional).
+    - Otherwise merge agent-api and update agent-callers's call sites together.
+
+<span class="t-ok">Merge order</span>
+  1. agent-api
+  2. agent-callers (after agent-api)
+
+<span class="t-sev">CHECK FAILED</span> - 1 finding(s) at or above SERIALIZE.</pre>
+      </div>
+      <p>
+        Every finding carries the evidence it was derived from — the exact signature change, the exact
+        call site and line. Nothing is inferred from what an agent <em>said</em> it was doing.
+      </p>
+    </section>
+
+    <section id="audience">
+      <div class="section-head">
+        <p class="label">Who it's for</p>
+        <h2>Anyone running more than one agent at a time</h2>
+      </div>
+      <ul>
+        <li><strong>Developers orchestrating parallel agents.</strong> Claude Code, Cursor, Aider and
+          friends increasingly run several tasks in separate worktrees. The tooling to launch them
+          exists; the tooling to tell you whether their output can be safely combined does not.</li>
+        <li><strong>Agent-harness and orchestration authors.</strong> The MCP server exposes the whole
+          detector as one read-only tool, so a supervising agent can ask "is it safe to merge yet?"
+          and receive structured evidence rather than prose.</li>
+        <li><strong>Teams with many in-flight branches.</strong> Nothing about the tool is
+          agent-specific. Four humans on four feature branches hit exactly the same failure.</li>
+        <li><strong>Platform and DevEx engineers.</strong> <code>radar check</code> is a gate with a
+          documented exit-code contract, designed to sit in a pre-merge hook or a CI job.</li>
+      </ul>
+    </section>
+
+    <section id="gap">
+      <div class="section-head">
+        <p class="label">Gap in the market</p>
+        <h2>Everything looks at one branch, after the fact</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tool class</th>
+              <th>Compares two in-flight branches?</th>
+              <th>Sees uncommitted work?</th>
+              <th>Catches a clean-merge break?</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>CI / test suites</strong></td>
+              <td class="no">No — one branch per run</td>
+              <td class="no">No — needs a push</td>
+              <td class="no">Only after both have landed</td>
+            </tr>
+            <tr>
+              <td><strong>Type checkers, linters</strong></td>
+              <td class="no">No — one tree at a time</td>
+              <td class="yes">Yes</td>
+              <td class="no">No — each tree is internally consistent</td>
+            </tr>
+            <tr>
+              <td><strong>Code review</strong></td>
+              <td class="no">No — one PR at a time</td>
+              <td class="no">No</td>
+              <td class="no">Only if a human happens to recall the other PR</td>
+            </tr>
+            <tr>
+              <td><strong>Merge-conflict tools (e.g. Clash)</strong></td>
+              <td class="yes">Yes</td>
+              <td class="yes">Yes</td>
+              <td class="no">No — textual conflicts only</td>
+            </tr>
+            <tr>
+              <td><strong>Semantic merge research</strong></td>
+              <td class="yes">Yes</td>
+              <td class="no">Typically commit-based</td>
+              <td class="yes">In principle — heavyweight, not shipped as a tool</td>
+            </tr>
+            <tr>
+              <td><strong>Collision Radar</strong></td>
+              <td class="yes">Yes</td>
+              <td class="yes">Yes</td>
+              <td class="yes">Yes — narrow, evidence-backed rules</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The gap is specific and structural: <strong>the moment between "both agents finished" and
+        "both changes merged" has no tooling at all.</strong> That window is precisely where parallel
+        agent work either becomes a working codebase or a subtle runtime bug.
+      </p>
+    </section>
+
+    <section id="novelty">
+      <div class="section-head">
+        <p class="label">What's novel</p>
+        <h2>Five decisions that are not the obvious ones</h2>
+      </div>
+
+      <h3>1. The working tree is the source of truth</h3>
+      <p>
+        Radar never asks an agent what it is doing, and never relies on file reservations or task
+        declarations — both of which are claims, and both of which drift from reality. It reads the
+        actual diffs, including <strong>uncommitted</strong> ones, by snapshotting each dirty worktree
+        into a throwaway Git object store and merging <em>those</em>. Nothing is written to your
+        repository.
+      </p>
+
+      <h3>2. A severity ladder where the ordering carries meaning</h3>
+      <p>
+        Severity is not a vague "how bad" scale. Each rung names what a developer can actually do,
+        and <code>BREAK</code> sits above <code>SERIALIZE</code> for a precise reason: no merge order
+        repairs a missing import target, so the ordering engine deliberately adds no edge for it.
+      </p>
+      <div class="ladder">
+        <div class="rung" style="--sev: var(--warn)">
+          <div class="rung-stripe"></div><div class="rung-name">WARN</div>
+          <div class="rung-what">Both worktrees touched the same symbol.<em>Worth a look. Does not block.</em></div>
+        </div>
+        <div class="rung" style="--sev: var(--serialize)">
+          <div class="rung-stripe"></div><div class="rung-name">SERIALIZE</div>
+          <div class="rung-what">Safe, but only in one order — and the report names it.<em>Follow the order. Blocking here would stop the correct first merge too.</em></div>
+        </div>
+        <div class="rung" style="--sev: var(--break)">
+          <div class="rung-stripe"></div><div class="rung-name">BREAK</div>
+          <div class="rung-what">The import target is gone after <em>either</em> merge.<em>No order repairs it. This is a real gate.</em></div>
+        </div>
+        <div class="rung" style="--sev: var(--conflict)">
+          <div class="rung-stripe"></div><div class="rung-name">CONFLICT</div>
+          <div class="rung-what">Git itself predicts a textual conflict.<em>You will see it anyway; Radar sees it earlier.</em></div>
+        </div>
+      </div>
+
+      <h3>3. One merge order, with cycles reported rather than broken</h3>
+      <p>
+        Pairwise findings are folded into a single sequence over the worktrees. Worktrees that no
+        constraint names are left out entirely rather than given a position they did not earn, and
+        mutually blocking constraints are printed as an <em>unorderable cycle</em> instead of being
+        resolved arbitrarily. An honest "no safe order exists" is more useful than a confident wrong one.
+      </p>
+
+      <h3>4. Uncertainty is a first-class answer</h3>
+      <p>
+        A half-typed file, a file in a legacy encoding, a worktree Git refuses to snapshot — each is
+        treated as <strong>unknown</strong>, never as empty and never as a deletion. This matters
+        because Radar's target scenario is an agent typing <em>right now</em>: naively treating an
+        unparsable file as "all functions deleted" would fire false alarms at exactly the wrong moment.
+      </p>
+
+      <h3>5. A language joins by emitting four lists</h3>
+      <p>
+        Every analyzer — Python's <code>ast</code>, Go's <code>go/ast</code>, the TypeScript compiler —
+        speaks the same newline-delimited JSON protocol and returns the same four lists. Adding Go
+        required <em>zero</em> changes to the detector, which is the strongest evidence that the seam
+        is real rather than shaped around one language.
+      </p>
+    </section>
+
+    <section id="architecture">
+      <div class="section-head">
+        <p class="label">Architecture</p>
+        <h2>One pipeline, three interchangeable analyzers</h2>
+      </div>
+
+      <figure>
+        <div class="figure-frame">
+          <svg viewBox="0 0 980 470" role="img" aria-label="Pipeline: Git worktrees feed a read-only Git adapter, which sends changed files to three language analyzers that all return the same four lists; pairwise rules turn those into findings, and only SERIALIZE findings become edges in the merge order.">
+            <defs>
+              <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"></path>
+              </marker>
+              <marker id="ar-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#0E6E68"></path>
+              </marker>
+            </defs>
+
+            <!-- column 1: worktrees -->
+            <text x="20" y="26" font-size="11" font-weight="600" letter-spacing="1.2" fill="currentColor" opacity="0.55">WORKING TREES</text>
+            <rect x="20" y="42" width="150" height="46" rx="5" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
+            <text x="34" y="64" font-size="12.5" fill="currentColor">agent-api</text>
+            <text x="34" y="79" font-size="10.5" fill="currentColor" opacity="0.6">uncommitted edits</text>
+
+            <rect x="20" y="100" width="150" height="46" rx="5" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
+            <text x="34" y="122" font-size="12.5" fill="currentColor">agent-callers</text>
+            <text x="34" y="137" font-size="10.5" fill="currentColor" opacity="0.6">uncommitted edits</text>
+
+            <rect x="20" y="158" width="150" height="46" rx="5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 3"></rect>
+            <text x="34" y="180" font-size="12.5" fill="currentColor" opacity="0.7">main</text>
+            <text x="34" y="195" font-size="10.5" fill="currentColor" opacity="0.6">clean</text>
+
+            <!-- arrow to adapter -->
+            <line x1="170" y1="123" x2="228" y2="123" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"></line>
+            <text x="176" y="115" font-size="10" fill="currentColor" opacity="0.7">reads</text>
+
+            <!-- column 2: git adapter -->
+            <rect x="230" y="42" width="164" height="162" rx="6" fill="none" stroke="#0E6E68" stroke-width="1.6"></rect>
+            <text x="244" y="64" font-size="12.5" font-weight="600" fill="#0E6E68">Git adapter</text>
+            <text x="244" y="84" font-size="10.5" fill="currentColor" opacity="0.75">diff --name-status -M</text>
+            <text x="244" y="101" font-size="10.5" fill="currentColor" opacity="0.75">merge-base / fork point</text>
+            <text x="244" y="118" font-size="10.5" fill="currentColor" opacity="0.75">snapshot dirty trees</text>
+            <text x="244" y="135" font-size="10.5" fill="currentColor" opacity="0.75">merge-tree --write-tree</text>
+            <line x1="244" y1="148" x2="380" y2="148" stroke="currentColor" stroke-width="0.8" opacity="0.3"></line>
+            <text x="244" y="166" font-size="10" fill="currentColor" opacity="0.6">read-only · temporary</text>
+            <text x="244" y="181" font-size="10" fill="currentColor" opacity="0.6">object store, own index</text>
+            <text x="244" y="196" font-size="10" fill="currentColor" opacity="0.6">per snapshot</text>
+
+            <!-- arrows to analyzers -->
+            <line x1="394" y1="80" x2="452" y2="62" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"></line>
+            <line x1="394" y1="123" x2="452" y2="123" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"></line>
+            <line x1="394" y1="166" x2="452" y2="184" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"></line>
+            <text x="398" y="112" font-size="10" fill="currentColor" opacity="0.7">before / after</text>
+
+            <!-- column 3: analyzers -->
+            <text x="454" y="26" font-size="11" font-weight="600" letter-spacing="1.2" fill="currentColor" opacity="0.55">ANALYZERS</text>
+            <rect x="454" y="40" width="176" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
+            <text x="468" y="59" font-size="12" fill="currentColor">Python · ast</text>
+            <text x="468" y="74" font-size="10" fill="currentColor" opacity="0.6">in-process</text>
+
+            <rect x="454" y="101" width="176" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
+            <text x="468" y="120" font-size="12" fill="currentColor">JS family · tsc API</text>
+            <text x="468" y="135" font-size="10" fill="currentColor" opacity="0.6">Node sidecar</text>
+
+            <rect x="454" y="162" width="176" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
+            <text x="468" y="181" font-size="12" fill="currentColor">Go · go/ast</text>
+            <text x="468" y="196" font-size="10" fill="currentColor" opacity="0.6">Go sidecar</text>
+
+            <!-- contract band -->
+            <rect x="454" y="224" width="176" height="86" rx="6" fill="#0E6E68" fill-opacity="0.08" stroke="#0E6E68" stroke-width="1.4"></rect>
+            <text x="468" y="245" font-size="11.5" font-weight="600" fill="#0E6E68">the same four lists</text>
+            <text x="468" y="263" font-size="10.5" fill="currentColor" opacity="0.8">changed symbols</text>
+            <text x="468" y="278" font-size="10.5" fill="currentColor" opacity="0.8">signature changes</text>
+            <text x="468" y="293" font-size="10.5" fill="currentColor" opacity="0.8">new calls · new imports</text>
+
+            <line x1="542" y1="84" x2="542" y2="99" stroke="#0E6E68" stroke-width="1.3" marker-end="url(#ar-accent)"></line>
+            <line x1="542" y1="145" x2="542" y2="160" stroke="#0E6E68" stroke-width="1.3" marker-end="url(#ar-accent)"></line>
+            <line x1="542" y1="206" x2="542" y2="222" stroke="#0E6E68" stroke-width="1.3" marker-end="url(#ar-accent)"></line>
+
+            <!-- arrow to rules -->
+            <line x1="630" y1="267" x2="694" y2="267" stroke="#0E6E68" stroke-width="1.6" marker-end="url(#ar-accent)"></line>
+            <text x="634" y="259" font-size="10" fill="#0E6E68">one shape</text>
+
+            <!-- column 4: rules -->
+            <text x="696" y="26" font-size="11" font-weight="600" letter-spacing="1.2" fill="currentColor" opacity="0.55">PAIRWISE RULES</text>
+            <rect x="696" y="40" width="264" height="196" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
+            <text x="710" y="63" font-size="11.5" font-weight="600" fill="currentColor">every pair of worktrees</text>
+
+            <rect x="710" y="76" width="236" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="0.9" opacity="0.65"></rect>
+            <text x="722" y="97" font-size="11" fill="currentColor">1 · textual conflict</text>
+            <text x="908" y="97" font-size="10" fill="currentColor" opacity="0.6" text-anchor="end">CONFLICT</text>
+
+            <rect x="710" y="114" width="236" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="0.9" opacity="0.65"></rect>
+            <text x="722" y="135" font-size="11" fill="currentColor">2 · shared changed symbol</text>
+            <text x="908" y="135" font-size="10" fill="currentColor" opacity="0.6" text-anchor="end">WARN</text>
+
+            <rect x="710" y="152" width="236" height="34" rx="4" fill="none" stroke="#0E6E68" stroke-width="1.4"></rect>
+            <text x="722" y="173" font-size="11" fill="currentColor">3 · signature vs new calls</text>
+            <text x="908" y="173" font-size="10" fill="#0E6E68" font-weight="600" text-anchor="end">SERIALIZE</text>
+
+            <rect x="710" y="190" width="236" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="0.9" opacity="0.65"></rect>
+            <text x="722" y="211" font-size="11" fill="currentColor">4 · removed target vs new import</text>
+            <text x="908" y="211" font-size="10" fill="currentColor" opacity="0.6" text-anchor="end">BREAK</text>
+
+            <!-- ordering -->
+            <line x1="828" y1="236" x2="828" y2="262" stroke="#0E6E68" stroke-width="1.6" marker-end="url(#ar-accent)"></line>
+            <text x="838" y="254" font-size="10" fill="#0E6E68">only rule 3 makes an edge</text>
+
+            <rect x="696" y="264" width="264" height="76" rx="6" fill="none" stroke="#0E6E68" stroke-width="1.6"></rect>
+            <text x="710" y="286" font-size="12" font-weight="600" fill="#0E6E68">Merge order</text>
+            <text x="710" y="304" font-size="10.5" fill="currentColor" opacity="0.8">topological sort · cycles reported</text>
+            <text x="710" y="320" font-size="10.5" fill="currentColor" opacity="0.8">unconstrained worktrees omitted</text>
+
+            <!-- surfaces -->
+            <line x1="828" y1="340" x2="828" y2="372" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"></line>
+            <rect x="696" y="374" width="80" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
+            <text x="736" y="399" font-size="11.5" fill="currentColor" text-anchor="middle">CLI</text>
+            <rect x="788" y="374" width="80" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
+            <text x="828" y="399" font-size="11.5" fill="currentColor" text-anchor="middle">JSON</text>
+            <rect x="880" y="374" width="80" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
+            <text x="920" y="399" font-size="11.5" fill="currentColor" text-anchor="middle">MCP</text>
+            <text x="696" y="440" font-size="10" fill="currentColor" opacity="0.6">one detector, three surfaces — no logic duplicated</text>
+
+            <!-- concurrency note -->
+            <line x1="312" y1="204" x2="312" y2="374" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4" opacity="0.45"></line>
+            <rect x="20" y="374" width="374" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1" opacity="0.5"></rect>
+            <text x="34" y="391" font-size="10.5" fill="currentColor" opacity="0.75">Snapshots and merge simulations run concurrently;</text>
+            <text x="34" y="406" font-size="10.5" fill="currentColor" opacity="0.75">each snapshot writes its own index. 4.3× on ten worktrees.</text>
+          </svg>
+        </div>
+        <figcaption>
+          The detector is language-agnostic by construction. Three different toolchains — an in-process
+          Python parser and two long-lived subprocesses — return the identical four lists, so the pairwise
+          rules never learn which language they are looking at. Only rule&nbsp;3 produces an ordering
+          constraint, because it is the only rule that knows which side must land first.
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="workflow">
+      <div class="section-head">
+        <p class="label">Workflow</p>
+        <h2>Where Radar sits in the day</h2>
+      </div>
+
+      <figure>
+        <div class="figure-frame">
+          <svg viewBox="0 0 980 330" role="img" aria-label="Timeline: two agents diverge from a shared base and edit different files; without Radar the merge is clean and the application fails at runtime; with Radar the collision is reported before merging and the changes land in the order it names.">
+            <defs>
+              <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"></path>
+              </marker>
+              <marker id="ar2-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#9C2D57"></path>
+              </marker>
+              <marker id="ar2-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#0E6E68"></path>
+              </marker>
+            </defs>
+
+            <!-- base -->
+            <circle cx="60" cy="165" r="7" fill="currentColor"></circle>
+            <text x="60" y="192" font-size="11" fill="currentColor" text-anchor="middle">base</text>
+
+            <!-- diverge -->
+            <path d="M 67 162 C 110 140, 130 108, 168 104" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar2)"></path>
+            <path d="M 67 168 C 110 190, 130 222, 168 226" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar2)"></path>
+
+            <rect x="172" y="80" width="192" height="50" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"></rect>
+            <text x="186" y="101" font-size="12" fill="currentColor">agent-api</text>
+            <text x="186" y="118" font-size="10.5" fill="currentColor" opacity="0.7">edits auth.py · signature</text>
+
+            <rect x="172" y="202" width="192" height="50" rx="5" fill="none" stroke="currentColor" stroke-width="1.3"></rect>
+            <text x="186" y="223" font-size="12" fill="currentColor">agent-callers</text>
+            <text x="186" y="240" font-size="10.5" fill="currentColor" opacity="0.7">edits admin.py · new call</text>
+
+            <text x="172" y="168" font-size="10.5" fill="currentColor" opacity="0.65">different files — no textual overlap</text>
+
+            <!-- split: without radar -->
+            <line x1="364" y1="105" x2="424" y2="72" stroke="#9C2D57" stroke-width="1.5" marker-end="url(#ar2-bad)"></line>
+            <line x1="364" y1="227" x2="424" y2="90" stroke="#9C2D57" stroke-width="1.5" marker-end="url(#ar2-bad)"></line>
+
+            <text x="430" y="26" font-size="11" font-weight="600" letter-spacing="1.2" fill="#9C2D57">WITHOUT RADAR</text>
+            <rect x="430" y="38" width="168" height="44" rx="5" fill="none" stroke="#9C2D57" stroke-width="1.3"></rect>
+            <text x="444" y="57" font-size="11.5" fill="currentColor">git merge</text>
+            <text x="444" y="72" font-size="10.5" fill="#9C2D57">succeeds — no conflict</text>
+
+            <line x1="598" y1="60" x2="654" y2="60" stroke="#9C2D57" stroke-width="1.5" marker-end="url(#ar2-bad)"></line>
+            <rect x="656" y="38" width="304" height="44" rx="5" fill="#9C2D57" fill-opacity="0.09" stroke="#9C2D57" stroke-width="1.3"></rect>
+            <text x="670" y="57" font-size="11.5" fill="currentColor">TypeError at runtime, on the trunk</text>
+            <text x="670" y="72" font-size="10.5" fill="currentColor" opacity="0.75">found by a user, a test, or an incident</text>
+
+            <!-- split: with radar -->
+            <line x1="364" y1="120" x2="424" y2="168" stroke="#0E6E68" stroke-width="1.6" marker-end="url(#ar2-good)"></line>
+            <line x1="364" y1="212" x2="424" y2="180" stroke="#0E6E68" stroke-width="1.6" marker-end="url(#ar2-good)"></line>
+
+            <text x="430" y="140" font-size="11" font-weight="600" letter-spacing="1.2" fill="#0E6E68">WITH RADAR</text>
+            <rect x="430" y="152" width="168" height="58" rx="5" fill="none" stroke="#0E6E68" stroke-width="1.6"></rect>
+            <text x="444" y="172" font-size="11.5" fill="currentColor">radar check</text>
+            <text x="444" y="188" font-size="10.5" fill="currentColor" opacity="0.75">scans both dirty trees</text>
+            <text x="444" y="203" font-size="10.5" fill="currentColor" opacity="0.75">before anything is merged</text>
+
+            <line x1="598" y1="181" x2="654" y2="181" stroke="#0E6E68" stroke-width="1.6" marker-end="url(#ar2-good)"></line>
+            <rect x="656" y="152" width="304" height="58" rx="5" fill="#0E6E68" fill-opacity="0.08" stroke="#0E6E68" stroke-width="1.6"></rect>
+            <text x="670" y="172" font-size="11.5" font-weight="600" fill="#0E6E68">SERIALIZE + merge order</text>
+            <text x="670" y="188" font-size="10.5" fill="currentColor" opacity="0.8">1. agent-api  →  2. agent-callers</text>
+            <text x="670" y="203" font-size="10.5" fill="currentColor" opacity="0.8">exit 2 · the gate can stop the merge</text>
+
+            <line x1="808" y1="210" x2="808" y2="244" stroke="#0E6E68" stroke-width="1.6" marker-end="url(#ar2-good)"></line>
+            <rect x="656" y="246" width="304" height="44" rx="5" fill="none" stroke="#0E6E68" stroke-width="1.3"></rect>
+            <text x="670" y="265" font-size="11.5" fill="currentColor">land in that order, callers updated</text>
+            <text x="670" y="280" font-size="10.5" fill="currentColor" opacity="0.75">trunk still runs</text>
+
+            <line x1="60" y1="300" x2="960" y2="300" stroke="currentColor" stroke-width="0.8" opacity="0.25"></line>
+            <text x="60" y="318" font-size="10" fill="currentColor" opacity="0.6">agents working</text>
+            <text x="430" y="318" font-size="10" fill="currentColor" opacity="0.6">the window nothing else covers</text>
+            <text x="800" y="318" font-size="10" fill="currentColor" opacity="0.6">merged</text>
+          </svg>
+        </div>
+        <figcaption>
+          The two paths differ by a single step. Radar occupies the window after both agents finish and
+          before either change lands — the only point at which the collision is both visible and cheap
+          to fix.
+        </figcaption>
+      </figure>
+
+      <h3>What a scan actually does</h3>
+      <div class="stages">
+        <div class="stage">
+          <div><h3>Discover</h3><p>List every worktree with porcelain output. Stale registrations Git marks <code>prunable</code> are skipped rather than crashing the scan.</p></div>
+        </div>
+        <div class="stage">
+          <div><h3>Observe</h3><p>Diff each worktree from where it left the base — the shared ancestor, or a <code>--base</code> you name — including uncommitted and untracked files.</p></div>
+        </div>
+        <div class="stage">
+          <div><h3>Parse</h3><p>Route each changed file to its analyzer. All three return the same four lists; imports and barrel re-exports are resolved to module-qualified targets.</p></div>
+        </div>
+        <div class="stage">
+          <div><h3>Compare</h3><p>Snapshot each dirty tree once into a temporary object store, then simulate every pairwise merge concurrently and apply the four rules.</p></div>
+        </div>
+        <div class="stage">
+          <div><h3>Order</h3><p>Turn the findings that name a side which must land first into a directed graph, and topologically sort it. Cycles are reported as cycles.</p></div>
+        </div>
+        <div class="stage">
+          <div><h3>Explain</h3><p>Render evidence, a compatibility-first plan, and the order — identically across the CLI, the JSON output, and the MCP tool.</p></div>
+        </div>
+        <div class="stage">
+          <div><h3>Gate</h3><p><code>check</code> compares findings against a threshold and exits 2 when one reaches it. <code>status</code> and <code>watch</code> report without ever failing a script.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="stack">
+      <div class="section-head">
+        <p class="label">Tech stack</p>
+        <h2>Deliberately small</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Layer</th><th>Choice</th><th>Why this one</th></tr></thead>
+          <tbody>
+            <tr><td>Core</td><td>Python 3.11+, zero runtime dependencies</td><td>Ships a capable parser in its own standard library.</td></tr>
+            <tr><td>Repository access</td><td>Git CLI — <code>worktree</code>, <code>merge-base</code>, <code>merge-tree --write-tree</code></td><td>Git's porcelain output is authoritative. A library would add a dependency without adding truth.</td></tr>
+            <tr><td>Python analysis</td><td>Standard-library <code>ast</code></td><td>Exact signatures, and safe failure on incomplete files.</td></tr>
+            <tr><td>Go analysis</td><td>Standard-library <code>go/ast</code> in a built sidecar</td><td>A second parser with no third-party dependency — and an independent test of the protocol.</td></tr>
+            <tr><td>JS / TS analysis</td><td>TypeScript 5.x compiler API in a Node sidecar</td><td>One parser covers <code>.ts .tsx .mts .cts .js .jsx .mjs .cjs</code>; the extension only picks a dialect.</td></tr>
+            <tr><td>Concurrency</td><td><code>ThreadPoolExecutor</code> over subprocess-bound work</td><td>Scans are dominated by process spawn, not computation.</td></tr>
+            <tr><td>Agent interface</td><td>Newline-delimited JSON-RPC over stdio (MCP)</td><td>Standard library only; no framework for a surface this small.</td></tr>
+            <tr><td>Tests</td><td><code>unittest</code>, on real temporary Git repositories</td><td>Fixtures are actual worktrees, not mocks of Git.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p>
+          <strong>Every toolchain is optional except Python.</strong> A missing Node or Go means that
+          language's findings are quietly absent — never an error, and never a false "all clear" for
+          files it did analyze.
+        </p>
+      </div>
+    </section>
+
+    <section id="proof">
+      <div class="section-head">
+        <p class="label">What's proven</p>
+        <h2>Claims, and what backs them</h2>
+      </div>
+
+      <div class="metrics">
+        <div class="metric"><span class="metric-value">100</span><span class="metric-label">tests, on real Git repositories</span></div>
+        <div class="metric"><span class="metric-value">4.3×</span><span class="metric-label">faster scan, ten worktrees</span></div>
+        <div class="metric"><span class="metric-value">3</span><span class="metric-label">languages, one detector</span></div>
+        <div class="metric"><span class="metric-value">0</span><span class="metric-label">writes to your repository</span></div>
+      </div>
+
+      <p>
+        The demo is the load-bearing evidence. It builds throwaway repositories, lets Git merge both
+        branches <strong>cleanly</strong>, and then runs the merged application to show the exact failure
+        Radar predicted:
+      </p>
+      <ul>
+        <li>A changed signature and a new caller → Radar says <code>SERIALIZE</code> and names the order → the merged app raises <code>TypeError</code>.</li>
+        <li>A moved module and a new import → Radar says <code>BREAK</code> and names the destination → the merged app raises <code>ModuleNotFoundError</code>.</li>
+        <li>The same API change in Python, TypeScript and Go at once → all three reported in a single scan.</li>
+      </ul>
+      <p>
+        Verification runs beyond the unit suite: the built wheel is installed into a clean virtual
+        environment and checked against a polyglot repository, and continuous integration <em>fails if
+        any test skips</em> — because a skipped analyzer would otherwise pass silently and prove nothing.
+      </p>
+
+      <h3>What it deliberately does not claim</h3>
+      <p>
+        Radar is a risk detector, not a proof of semantic correctness. Dynamic dispatch, star imports,
+        factory functions and generated code are out of scope by design. A green result means
+        <em>"no supported collision pattern was found among the worktrees present"</em> — which is
+        exactly why a repository with a single worktree can never fail a check, and why that limitation
+        is documented rather than hidden.
+      </p>
+    </section>
+
+  </main>
+
+  <footer>
+    Collision Radar · MIT licensed · Python 3.11+ and Git 2.38+ · <code>radar status</code> ·
+    <code>radar check</code> · <code>radar watch</code> · <code>radar-mcp</code>
+  </footer>
+</div>
