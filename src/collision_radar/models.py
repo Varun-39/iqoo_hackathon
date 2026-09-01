@@ -52,6 +52,13 @@ class WorktreeSnapshot:
     new_imports: list[ImportSite] = field(default_factory=list)
     # module-qualified name -> where it moved, or None when it is simply gone
     removed_targets: dict[str, str | None] = field(default_factory=dict)
+    # Paths this worktree has not committed. Uncommitted work already reaches every
+    # rule, so this only records *why* a report can differ from what the branch holds.
+    dirty_files: list[str] = field(default_factory=list)
+
+    @property
+    def dirty(self) -> bool:
+        return bool(self.dirty_files)
 
     @property
     def label(self) -> str:

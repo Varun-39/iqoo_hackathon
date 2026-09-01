@@ -29,7 +29,7 @@ def scan(repo: Path, base: str | None = None) -> list[WorktreeSnapshot]:
         # a worktree that diverged earlier would otherwise look like it reverts the
         # base's own work. With the default base, already an ancestor, this is a no-op.
         reference = _fork_point(root, base, heads[path]) or heads[path]
-        paths, renames = worktree_diff(path, reference)
+        paths, renames, dirty = worktree_diff(path, reference)
         symbols: set[str] = set()
         signatures = []
         calls_to_resolve = []
@@ -71,6 +71,7 @@ def scan(repo: Path, base: str | None = None) -> list[WorktreeSnapshot]:
         snapshots.append(WorktreeSnapshot(
             path, branch, heads[path], paths, symbols, signatures, new_calls,
             new_imports, _removed_targets(signatures, deleted_modules, _package_renames(path, renames)),
+            dirty,
         ))
     return snapshots
 

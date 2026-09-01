@@ -80,18 +80,24 @@ def changed_paths(worktree: Path, base: str | None = None) -> list[str]:
     return worktree_diff(worktree, base)[0]
 
 
-def worktree_diff(worktree: Path, base: str | None = None) -> tuple[list[str], dict[str, str]]:
-    """Changed paths, plus old -> new for every rename Git itself detected.
+def worktree_diff(worktree: Path, base: str | None = None) -> tuple[list[str], dict[str, str], list[str]]:
+    """Changed paths, old -> new for every rename Git detected, and the uncommitted paths.
 
-    Both come from one `diff --name-status -M`, since a scan needs them together and a
-    Git invocation costs far more than parsing its output. A base diff covers committed
-    work as well, so untracked files are added from status; without a base the status
-    entries already describe the whole change.
+    The first two come from one `diff --name-status -M`, since a scan needs them together
+    and a Git invocation costs far more than parsing its output. A base diff covers
+    committed work as well, so untracked files are added from status; without a base the
+    status entries already describe the whole change.
+
+    The third is every path `git status` reports, which is exactly this worktree's
+    uncommitted work. It is returned from the status call the diff already makes, so
+    knowing which worktrees are dirty costs a scan no extra Git invocations.
 
     Rename detection needs both sides tracked, so a move whose new file is still
     untracked appears as a plain deletion rather than a rename.
     """
-    paths = {path for status, path in _status_entries(worktree) if base is None or status == "??"}
+    entries = _status_entries(worktree)
+    dirty = sorted({path for _, path in entries})
+    paths = {path for status, path in entries if base is None or status == "??"}
     renames: dict[str, str] = {}
     if base:
         fields = [field for field in run_git(worktree, "diff", "--name-status", "-M", "-z", base).stdout.split("\0") if field]
@@ -107,7 +113,7 @@ def worktree_diff(worktree: Path, base: str | None = None) -> tuple[list[str], d
                 if index + 1 < len(fields):
                     paths.add(fields[index + 1].replace("\\", "/"))
                 index += 2
-    return sorted(paths), renames
+    return sorted(paths), renames, dirty
 
 
 def _status_entries(worktree: Path) -> list[tuple[str, str]]:

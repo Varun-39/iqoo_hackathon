@@ -7,22 +7,30 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import __version__
+from . import __version__, qr
+from .explain import DEFAULT_ENDPOINT, DEFAULT_MODEL, Explainer, NotLocal
 from .git import GitError
 from .models import SEVERITY_ORDER
-from .ordering import merge_plan
-from .radar import findings, scan
+from .report import collect
+from .serve import DEFAULT_PORT, Dashboard, build_server, lan_address
 
 
 def main(argv: list[str] | None = None, output=None, sleep=time.sleep) -> int:
     parser = argparse.ArgumentParser(description="Pre-merge collision signals for parallel Git worktrees.")
-    parser.add_argument("command", choices=("status", "check", "watch"), nargs="?", default="status")
+    parser.add_argument("command", choices=("status", "check", "watch", "serve"), nargs="?", default="status")
     parser.add_argument("--version", action="version", version=f"collision-radar {__version__}")
     parser.add_argument("--repo", type=Path, default=Path.cwd(), help="Any path inside the Git repository.")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable output.")
     parser.add_argument("--base", help="Revision to measure every worktree against (default: the merge base of all worktree HEADs).")
-    parser.add_argument("--interval", type=float, default=2.0, help="Seconds between watch scans (default: 2).")
+    parser.add_argument("--interval", type=float, default=2.0, help="Seconds between watch or serve scans (default: 2).")
     parser.add_argument("--iterations", type=int, help="Stop watch after this many scans; useful for automation.")
+    parser.add_argument("--host", default="0.0.0.0", help="Address serve binds (default: every interface, so a phone can reach it).")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"Port serve listens on (default: {DEFAULT_PORT}).")
+    parser.add_argument("--no-qr", action="store_true", help="Print serve's URL without the pairing QR code.")
+    parser.add_argument("--light-terminal", action="store_true", help="Invert the QR code for a light terminal theme.")
+    parser.add_argument("--explain", action="store_true", help="Explain findings in plain language, using a local model when one is running.")
+    parser.add_argument("--model", help=f"Local model to explain with (default: {DEFAULT_MODEL}).")
+    parser.add_argument("--model-endpoint", help=f"Local model server (default: {DEFAULT_ENDPOINT}). Must be on this machine.")
     parser.add_argument(
         "--fail-on",
         choices=[severity.lower() for severity in SEVERITY_ORDER],
@@ -30,18 +38,89 @@ def main(argv: list[str] | None = None, output=None, sleep=time.sleep) -> int:
         help="Lowest severity that makes check exit 2 (default: serialize).",
     )
     args = parser.parse_args(argv)
-    if args.command != "watch" and (args.iterations is not None or args.interval != 2.0):
-        parser.error("--interval and --iterations are only valid with watch")
+    polling = args.command in ("watch", "serve")
+    if (not polling and args.interval != 2.0) or (args.command != "watch" and args.iterations is not None):
+        parser.error("--interval is only valid with watch or serve, and --iterations only with watch")
     if args.command != "check" and args.fail_on != "serialize":
         parser.error("--fail-on is only valid with check")
-    if args.command == "watch" and (args.json or args.interval <= 0 or args.iterations is not None and args.iterations <= 0):
-        parser.error("watch requires a positive interval/iterations and does not support --json")
+    if args.command != "serve" and (args.no_qr or args.light_terminal or args.host != "0.0.0.0" or args.port != DEFAULT_PORT):
+        parser.error("--host, --port, --no-qr and --light-terminal are only valid with serve")
+    if args.command != "serve" and (args.explain or args.model or args.model_endpoint):
+        parser.error("--explain, --model and --model-endpoint are only valid with serve")
+    if polling and (args.json or args.interval <= 0 or args.iterations is not None and args.iterations <= 0):
+        parser.error(f"{args.command} requires a positive interval/iterations and does not support --json")
     output = output or sys.stdout
+    if args.command == "serve":
+        return _serve(args, output)
     if args.command == "watch":
         return _watch(args.repo, args.base, args.interval, args.iterations, output, sleep)
     # Only check gates; status and watch stay reports that succeed unless Git fails.
     threshold = args.fail_on.upper() if args.command == "check" else None
     return _report(args.repo, args.base, args.json, output, parser, threshold)
+
+
+def _serve(args, output) -> int:
+    """Bind the dashboard, print how to reach it, and serve until interrupted.
+
+    The scan itself is deferred to the first request. Starting the server first means
+    the QR code is on screen while the first scan runs, which on a large repository is
+    the difference between pairing immediately and waiting at a blank terminal.
+    """
+    try:
+        explainer = Explainer(args.model_endpoint, args.model) if args.explain else None
+    except NotLocal as error:
+        print(f"Collision Radar error: {error}", file=output)
+        return 1
+    dashboard = Dashboard(args.repo, args.base, args.interval, explainer)
+    try:
+        server = build_server(dashboard, args.host, args.port)
+    except OSError as error:
+        print(f"Collision Radar error: cannot listen on {args.host}:{args.port} ({error})", file=output)
+        return 1
+    port = server.server_address[1]
+    # A bound wildcard address is not one a phone can be told to open, so the URL always
+    # names the interface this machine is actually reachable on.
+    url = f"http://{lan_address() if args.host == '0.0.0.0' else args.host}:{port}"
+    print("Collision Radar dashboard", file=output)
+    print(f"  {url}", file=output)
+    if not args.no_qr:
+        _print_qr(url, output, args.light_terminal)
+    print(f"  Repository: {args.repo}", file=output)
+    print(f"  Rescans at most every {args.interval:g}s, shared by every viewer.", file=output)
+    if explainer:
+        model = f"{explainer.model} (local)" if explainer.available() else f"{explainer.model} not reachable; using Radar's own wording"
+        print(f"  Explanations: {model}", file=output)
+    print("  Same Wi-Fi, no internet. Ctrl+C to stop.", file=output)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nDashboard stopped.", file=output)
+    finally:
+        server.server_close()
+    return 0
+
+
+def _print_qr(url: str, output, light_terminal: bool) -> None:
+    """Print the pairing code, or fall back when the console cannot draw it.
+
+    Half-block characters are not in every Windows console's code page, and a
+    half-encoded QR code is worse than none: it looks scannable and is not. A console
+    that cannot render them is told to use the URL instead.
+    """
+    try:
+        code = qr.render(qr.encode(url), dark_terminal=not light_terminal)
+    except ValueError:  # a URL this long cannot happen from lan_address, but never guess
+        return
+    encoding = getattr(output, "encoding", None) or "utf-8"
+    try:
+        code.encode(encoding)
+    except (UnicodeEncodeError, LookupError):
+        print("  (this console cannot draw the pairing code; open the URL above)", file=output)
+        return
+    print(file=output)
+    for line in code.splitlines():
+        print(f"  {line}", file=output)
+    print(file=output)
 
 
 def _watch(repo: Path, base: str | None, interval: float, iterations: int | None, output, sleep) -> int:
@@ -63,14 +142,13 @@ def _watch(repo: Path, base: str | None, interval: float, iterations: int | None
 
 def _report(repo: Path, base: str | None, as_json: bool, output, parser: argparse.ArgumentParser | None = None, threshold: str | None = None) -> int:
     try:
-        snapshots = scan(repo, base)
-        report = findings(repo, snapshots)
+        result = collect(repo, base)
     except GitError as error:
         if parser:
             parser.error(str(error))
         print(f"Collision Radar error: {error}", file=output)
         return 1
-    plan = merge_plan(snapshots, report)
+    snapshots, report, plan = result.snapshots, result.findings, result.plan
     if as_json:
         payload = {
             "worktrees": [_snapshot_json(item) for item in snapshots],

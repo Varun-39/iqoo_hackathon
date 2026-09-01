@@ -331,6 +331,7 @@
     <a href="#novelty">What's novel</a>
     <a href="#architecture">Architecture</a>
     <a href="#workflow">Workflow</a>
+    <a href="#phone">On a phone</a>
     <a href="#stack">Tech stack</a>
     <a href="#proof">What's proven</a>
   </nav>
@@ -776,6 +777,115 @@ Worktrees: 3
         <div class="stage">
           <div><h3>Gate</h3><p><code>check</code> compares findings against a threshold and exits 2 when one reaches it. <code>status</code> and <code>watch</code> report without ever failing a script.</p></div>
         </div>
+        <div class="stage">
+          <div><h3>Pair</h3><p><code>serve</code> puts that same report on the local network and prints a QR code for it, so it reaches the phone of whoever is supervising rather than a terminal nobody is watching.</p></div>
+        </div>
+      </div>
+    </section>
+
+
+    <section id="phone">
+      <div class="section-head">
+        <p class="label">On a phone</p>
+        <h2>The report belongs where the supervisor is</h2>
+      </div>
+      <p>
+        Parallel agents are watched, not driven. That is the shape of the job: you start several, and then
+        you wait somewhere else. A risk report whose entire value is being <em>glanced at</em> is therefore
+        in the wrong place on a laptop, behind whichever terminal an agent happens to be scrolling.
+      </p>
+      <p>
+        <code>radar serve</code> binds the local network, prints a QR code, and the phone already in your
+        hand becomes the watch view &mdash; the same findings, the same merge order, the same evidence,
+        updating every couple of seconds.
+      </p>
+
+      <figure>
+        <div class="figure-frame">
+          <svg viewBox="0 0 980 300" role="img" aria-label="A machine running radar serve prints a QR code; a phone on the same Wi-Fi scans it and shows the report. A dashed boundary marks the local network, and the route to the internet is struck through.">
+            <defs>
+              <marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#0E6E68"></path>
+              </marker>
+            </defs>
+
+            <rect x="30" y="30" width="700" height="240" rx="8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="6 5" opacity="0.45"></rect>
+            <text x="46" y="52" font-size="10.5" letter-spacing="1.1" fill="currentColor" opacity="0.6">ONE WI-FI NETWORK</text>
+
+            <rect x="62" y="80" width="250" height="150" rx="6" fill="none" stroke="currentColor" stroke-width="1.4"></rect>
+            <text x="80" y="106" font-size="12" fill="currentColor">your machine</text>
+            <text x="80" y="128" font-size="10.5" fill="currentColor" opacity="0.7">worktrees + dirty diffs</text>
+            <text x="80" y="146" font-size="10.5" fill="currentColor" opacity="0.7">one scan, shared by every viewer</text>
+            <rect x="80" y="160" width="214" height="52" rx="4" fill="#0E6E68" fill-opacity="0.07" stroke="#0E6E68" stroke-width="1.3"></rect>
+            <text x="94" y="180" font-size="11.5" fill="currentColor">radar serve</text>
+            <text x="94" y="197" font-size="10.5" fill="#0E6E68">http://192.168.1.42:8765</text>
+
+            <g transform="translate(352 116)">
+              <rect x="0" y="0" width="84" height="84" rx="4" fill="none" stroke="currentColor" stroke-width="1.2"></rect>
+              <rect x="10" y="10" width="22" height="22" fill="currentColor"></rect>
+              <rect x="16" y="16" width="10" height="10" fill="#ffffff"></rect>
+              <rect x="52" y="10" width="22" height="22" fill="currentColor"></rect>
+              <rect x="58" y="16" width="10" height="10" fill="#ffffff"></rect>
+              <rect x="10" y="52" width="22" height="22" fill="currentColor"></rect>
+              <rect x="16" y="58" width="10" height="10" fill="#ffffff"></rect>
+              <rect x="40" y="40" width="8" height="8" fill="currentColor"></rect>
+              <rect x="52" y="52" width="8" height="8" fill="currentColor"></rect>
+              <rect x="64" y="64" width="10" height="10" fill="currentColor"></rect>
+              <rect x="40" y="64" width="8" height="8" fill="currentColor"></rect>
+              <rect x="64" y="40" width="8" height="8" fill="currentColor"></rect>
+              <text x="42" y="102" font-size="10.5" text-anchor="middle" fill="currentColor" opacity="0.7">scan to pair</text>
+            </g>
+
+            <line x1="312" y1="158" x2="346" y2="158" stroke="#0E6E68" stroke-width="1.5" marker-end="url(#ar3)"></line>
+            <line x1="442" y1="158" x2="500" y2="158" stroke="#0E6E68" stroke-width="1.5" marker-end="url(#ar3)"></line>
+
+            <rect x="506" y="72" width="118" height="176" rx="12" fill="none" stroke="currentColor" stroke-width="1.5"></rect>
+            <rect x="518" y="90" width="94" height="140" rx="3" fill="none" stroke="currentColor" stroke-width="0.9" opacity="0.55"></rect>
+            <text x="528" y="110" font-size="10.5" font-weight="600" fill="#9C2D57">SERIALIZE</text>
+            <line x1="528" y1="119" x2="602" y2="119" stroke="currentColor" stroke-width="0.8" opacity="0.3"></line>
+            <text x="528" y="135" font-size="8.5" fill="currentColor" opacity="0.75">agent-api changed</text>
+            <text x="528" y="147" font-size="8.5" fill="currentColor" opacity="0.75">verify_token's shape</text>
+            <text x="528" y="170" font-size="9" fill="currentColor" opacity="0.9">merge order</text>
+            <text x="528" y="184" font-size="8.5" fill="#0E6E68">1. agent-api</text>
+            <text x="528" y="196" font-size="8.5" fill="#0E6E68">2. agent-callers</text>
+            <text x="528" y="217" font-size="8.5" fill="currentColor" opacity="0.55">rescans every 2s</text>
+            <text x="565" y="268" font-size="10.5" text-anchor="middle" fill="currentColor" opacity="0.7">the watch view</text>
+
+            <line x1="730" y1="150" x2="828" y2="150" stroke="currentColor" stroke-width="1.3" opacity="0.4" stroke-dasharray="5 4"></line>
+            <line x1="762" y1="132" x2="796" y2="168" stroke="#9C2D57" stroke-width="2"></line>
+            <line x1="796" y1="132" x2="762" y2="168" stroke="#9C2D57" stroke-width="2"></line>
+            <rect x="832" y="126" width="118" height="48" rx="5" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.5"></rect>
+            <text x="891" y="146" font-size="11" text-anchor="middle" fill="currentColor" opacity="0.65">the internet</text>
+            <text x="891" y="162" font-size="9.5" text-anchor="middle" fill="currentColor" opacity="0.5">never contacted</text>
+          </svg>
+        </div>
+        <figcaption>
+          Every arrow stays inside the dashed box. The server refuses any client on a routable address, the
+          QR code is drawn locally rather than fetched from a chart service, and the optional model is
+          required to be on the machine itself.
+        </figcaption>
+      </figure>
+
+      <h3>Three things that make it more than a web page</h3>
+      <div class="stages">
+        <div class="stage">
+          <div><h3>Pairing with no dependency</h3><p>The QR encoder is written out &mdash; byte mode, level M, versions 1 to 9 &mdash; because the one feature whose premise is that nothing is fetched should not need a package fetched to install it. The test suite verifies it by decoding, checking every Reed-Solomon syndrome, rather than by comparing cells.</p></div>
+        </div>
+        <div class="stage">
+          <div><h3>Open models, locally, optional</h3><p><code>--explain</code> hands each finding to a quantized open-weights model over loopback and gets back the sentence that says what breaks and what to do. A non-local endpoint is refused. With no model installed the explanation is composed from the finding itself &mdash; the phrasing degrades, the information does not.</p></div>
+        </div>
+        <div class="stage">
+          <div><h3>Nothing new to be wrong</h3><p>The page renders the same call <code>status</code> makes, so the phone and the terminal cannot disagree. There is no POST route and no control on the page: <code>serve</code> is exactly as read-only as every other command.</p></div>
+        </div>
+      </div>
+
+      <div class="callout">
+        <p>
+          <strong>The model can never change a verdict.</strong> Severity, ordering and existence are all
+          decided by the detector before a model sees anything. A hallucination costs wording, never a
+          wrong merge &mdash; which is the only arrangement under which putting a language model next to a
+          correctness tool is defensible.
+        </p>
       </div>
     </section>
 
@@ -795,6 +905,9 @@ Worktrees: 3
             <tr><td>JS / TS analysis</td><td>TypeScript 5.x compiler API in a Node sidecar</td><td>One parser covers <code>.ts .tsx .mts .cts .js .jsx .mjs .cjs</code>; the extension only picks a dialect.</td></tr>
             <tr><td>Concurrency</td><td><code>ThreadPoolExecutor</code> over subprocess-bound work</td><td>Scans are dominated by process spawn, not computation.</td></tr>
             <tr><td>Agent interface</td><td>Newline-delimited JSON-RPC over stdio (MCP)</td><td>Standard library only; no framework for a surface this small.</td></tr>
+            <tr><td>Mobile dashboard</td><td><code>http.server</code>, three read-only GET routes</td><td>The page renders a report the detector already produces. A framework would add a build step and a wider surface to a server that must answer only its own network.</td></tr>
+            <tr><td>Pairing</td><td>A QR encoder inside the package</td><td>Offline-first cannot mean "after this one download". The algorithm is closed and specified, so it is written out and verified by decoding.</td></tr>
+            <tr><td>Explanations</td><td>Any local open-weights model, over Ollama's API shape</td><td>llama.cpp's server and others speak it too, so the model stays the user's choice. Loopback only, and always optional.</td></tr>
             <tr><td>Tests</td><td><code>unittest</code>, on real temporary Git repositories</td><td>Fixtures are actual worktrees, not mocks of Git.</td></tr>
           </tbody>
         </table>
@@ -815,10 +928,10 @@ Worktrees: 3
       </div>
 
       <div class="metrics">
-        <div class="metric"><span class="metric-value">100</span><span class="metric-label">tests, on real Git repositories</span></div>
+        <div class="metric"><span class="metric-value">161</span><span class="metric-label">tests, on real Git repositories</span></div>
         <div class="metric"><span class="metric-value">4.3×</span><span class="metric-label">faster scan, ten worktrees</span></div>
         <div class="metric"><span class="metric-value">3</span><span class="metric-label">languages, one detector</span></div>
-        <div class="metric"><span class="metric-value">0</span><span class="metric-label">writes to your repository</span></div>
+        <div class="metric"><span class="metric-value">0</span><span class="metric-label">writes, and zero bytes off the machine</span></div>
       </div>
 
       <p>

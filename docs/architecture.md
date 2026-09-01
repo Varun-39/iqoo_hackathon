@@ -13,6 +13,7 @@ Collision Radar is a pre-merge risk detector for parallel Git worktrees. It repo
 5. **Order:** keep only the findings that name a side which must land first (`SERIALIZE` signature-to-caller risks), topologically sort the worktrees they name, and report cycles as cycles instead of choosing one arbitrarily. Worktrees no constraint names get no position.
 6. **Explain:** render evidence, a compatibility-first migration plan, and the merge order. CLI JSON, polling watch output, and the MCP tool share the same detector output.
 7. **Gate:** `check` compares the findings against a severity threshold and exits 2 when one reaches it. `status` and `watch` report without judging, so a developer's read never fails a script.
+8. **Pair:** `serve` puts that same report on the local network as a mobile-first page, prints a QR code the phone's camera opens, and optionally hands each finding to a local open-weights model for a plain-language explanation. Nothing is added to the report; it is rendered somewhere a supervisor is actually looking.
 
 ## Why this stack
 
@@ -26,6 +27,9 @@ Collision Radar is a pre-merge risk detector for parallel Git worktrees. It repo
 | Long-lived sidecar | Starting a parser toolchain costs more than a whole worktree's analysis, so each language keeps one process answering newline-delimited requests for every worktree and watch poll. |
 | One protocol per language | An analyzer joins by emitting four lists — changed symbols, signature changes, introduced calls, introduced imports — over stdio JSON. Go proved this needs no detector changes; what it did need was a way to say that its modules are directories and its import paths carry a module prefix. |
 | CLI + JSON + stdio MCP | Useful to a developer immediately and directly callable by an agent without duplicating detector logic. |
+| `http.server` for the dashboard | The page is three read-only routes over a report the detector already produces. A web framework would be a dependency, a build step and a larger attack surface for a server that must answer only the machine's own network. |
+| A QR encoder in the package | Pairing is the whole point of the mobile view, and a dependency for it would mean a network fetch at install time. The encoder is a closed, specified algorithm, so it is written out and verified by decoding rather than trusted. |
+| Ollama's `/api/generate` shape | Several local runtimes, llama.cpp's server included, already speak it, so any quantized open-weights model answers without Radar knowing which. The endpoint is required to be loopback. |
 
 ## Intentional exclusions
 
@@ -46,7 +50,10 @@ Collision Radar is a pre-merge risk detector for parallel Git worktrees. It repo
 - No partial failure escalated to total failure: a worktree that cannot be listed, read, or snapshotted costs its own answers, never the report.
 - No encoding guessing: source is UTF-8 (a byte-order mark is tolerated and stripped); anything else is skipped as unreadable rather than decoded by trial, since a wrong guess invents identifiers. Git output is decoded as UTF-8 explicitly so findings do not depend on the console locale.
 - No signal from unparsable code: a file that exists but does not parse is unknown, never empty, so a half-written function is never reported as deleted.
-- No LLM in detection: an optional future explanation layer can only receive already flagged, cited evidence.
+- No LLM in detection: `--explain` receives findings that are already proven and cited, and can only rephrase them. Nothing a model says changes a severity, an ordering, or whether a finding exists, so a hallucination costs wording and never a wrong merge.
+- No remote anything: the dashboard binds the local network and refuses clients on routable addresses, and the model endpoint is required to be loopback. A repository's branch names, paths and symbols are the entire content of both, and there is no outbound call in the codebase.
+- No write surface on the dashboard: three GET routes, no POST, no controls. The phone is a display, and `serve` is as read-only as `status`.
+- No per-viewer scanning: one scan is shared and reused for the refresh interval, so a page left open on a desk costs what one `watch` poll costs, however many people are looking.
 - No MCP framework: the server uses the standard library to implement the small, newline-delimited JSON-RPC surface it needs.
 - No sidecar pool or daemon: at most one process per language per Python process, restarted once if it exits and killed at exit, so nothing outlives the command.
 
@@ -58,6 +65,8 @@ Collision Radar is a pre-merge risk detector for parallel Git worktrees. It repo
 - [SafeMerge](https://arxiv.org/abs/1802.06551) and [SAM](https://arxiv.org/abs/2310.02395) show that broad semantic merge verification is a hard research problem. The MVP deliberately makes limited, inspectable claims.
 - [TypeScript compiler API](https://github.com/microsoft/TypeScript/wiki/Using-the-Compiler-API) documents the AST source-file interface used by the local sidecar.
 - [Go `go/ast` and `go/parser`](https://pkg.go.dev/go/parser) provide the same guarantee for Go from its standard library, so the Go sidecar has no third-party dependency.
+- [ISO/IEC 18004](https://www.iso.org/standard/62021.html) specifies QR symbol encoding; the encoder here implements the byte-mode, level-M subset and is verified by an independent decoder in the test suite.
+- [Ollama's generate API](https://github.com/ollama/ollama/blob/main/docs/api.md) is the local-model wire format, chosen because other local runtimes implement it too.
 
 ## Build sequence
 
@@ -81,3 +90,4 @@ Collision Radar is a pre-merge risk detector for parallel Git worktrees. It repo
 18. Ship the analyzer sidecars inside the installed package. **Done.**
 19. Decode every byte through one path, and survive files that are not UTF-8. **Done.**
 20. Survive stale worktrees and unsnapshotable ones, and validate a borrowed TypeScript compiler. **Done.**
+21. Serve the report to a phone on the same network, paired by a QR code printed in the terminal, and explain findings with a local open-weights model when one is running. **Done.**
